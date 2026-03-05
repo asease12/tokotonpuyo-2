@@ -1,0 +1,410 @@
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Puyo Puyo AI Battle</title>
+
+<style>
+
+body{
+background:#111;
+color:white;
+text-align:center;
+font-family:sans-serif;
+}
+
+#game{
+display:flex;
+justify-content:center;
+gap:40px;
+margin-top:20px;
+}
+
+canvas{
+background:#222;
+border:3px solid #555;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>ぷよぷよ AI対戦</h1>
+
+<p>
+← → 移動　
+↑ 回転　
+↓ 設置
+</p>
+
+<div id="game">
+
+<div>
+<h2>PLAYER</h2>
+<canvas id="player" width="192" height="384"></canvas>
+</div>
+
+<div>
+<h2>AI</h2>
+<canvas id="enemy" width="192" height="384"></canvas>
+</div>
+
+</div>
+
+<script>
+
+const WIDTH=6
+const HEIGHT=12
+const SIZE=32
+
+const COLORS=[1,2,3,4]
+
+function newGrid(){
+
+let g=[]
+
+for(let y=0;y<HEIGHT;y++){
+
+let r=[]
+
+for(let x=0;x<WIDTH;x++){
+r.push(0)
+}
+
+g.push(r)
+
+}
+
+return g
+
+}
+
+function copyGrid(g){
+return g.map(r=>r.slice())
+}
+
+function rand(){
+return COLORS[
+Math.floor(Math.random()*COLORS.length)
+]
+}
+
+function createPair(){
+
+return{
+a:rand(),
+b:rand()
+}
+
+}
+
+function fall(grid){
+
+for(let x=0;x<WIDTH;x++){
+
+for(let y=HEIGHT-1;y>=0;y--){
+
+if(!grid[y][x]){
+
+for(let k=y-1;k>=0;k--){
+
+if(grid[k][x]){
+
+grid[y][x]=grid[k][x]
+grid[k][x]=0
+break
+
+}
+
+}
+
+}
+
+}
+
+}
+
+}
+
+function resolve(grid){
+
+let chain=0
+
+while(true){
+
+let visited=[]
+for(let y=0;y<HEIGHT;y++)visited[y]=[]
+
+let removed=false
+
+for(let y=0;y<HEIGHT;y++){
+for(let x=0;x<WIDTH;x++){
+
+let c=grid[y][x]
+
+if(c&&!visited[y][x]){
+
+let stack=[[x,y]]
+let group=[]
+
+visited[y][x]=true
+
+while(stack.length){
+
+let [cx,cy]=stack.pop()
+
+group.push([cx,cy])
+
+let d=[[1,0],[-1,0],[0,1],[0,-1]]
+
+for(let k of d){
+
+let nx=cx+k[0]
+let ny=cy+k[1]
+
+if(nx>=0&&nx<WIDTH&&ny>=0&&ny<HEIGHT){
+
+if(!visited[ny][nx]&&grid[ny][nx]==c){
+
+visited[ny][nx]=true
+stack.push([nx,ny])
+
+}
+
+}
+
+}
+
+}
+
+if(group.length>=4){
+
+removed=true
+
+for(let p of group)
+grid[p[1]][p[0]]=0
+
+}
+
+}
+
+}
+}
+
+if(!removed)break
+
+fall(grid)
+
+chain++
+
+}
+
+return chain
+
+}
+
+function simulate(grid,col,rot,pair){
+
+let g=copyGrid(grid)
+
+let x=col
+let y=0
+
+let ax=x
+let ay=y
+
+let bx=ax
+let by=ay
+
+if(rot==0)by--
+if(rot==1)bx++
+if(rot==2)by++
+if(rot==3)bx--
+
+if(ax<0||ax>=WIDTH)return-1
+if(bx<0||bx>=WIDTH)return-1
+
+while(ay+1<HEIGHT&&!g[ay+1][ax])ay++
+while(by+1<HEIGHT&&!g[by+1][bx])by++
+
+if(g[ay][ax]||g[by][bx])return-1
+
+g[ay][ax]=pair.a
+g[by][bx]=pair.b
+
+let chain=resolve(g)
+
+return chain
+
+}
+
+function aiThink(grid,pair){
+
+let best=-1
+
+let move={
+x:2,
+rot:0
+}
+
+for(let r=0;r<4;r++){
+
+for(let x=0;x<WIDTH;x++){
+
+let score=simulate(grid,x,r,pair)
+
+if(score>best){
+
+best=score
+
+move={
+x:x,
+rot:r
+}
+
+}
+
+}
+
+}
+
+return move
+
+}
+
+function drawCircle(ctx,x,y,c){
+
+const map=[
+"",
+"red",
+"blue",
+"green",
+"yellow"
+]
+
+ctx.fillStyle=map[c]
+
+ctx.beginPath()
+
+ctx.arc(
+x*SIZE+SIZE/2,
+y*SIZE+SIZE/2,
+SIZE/2-2,
+0,
+Math.PI*2
+)
+
+ctx.fill()
+
+}
+
+function drawGrid(ctx,grid){
+
+ctx.clearRect(0,0,192,384)
+
+for(let y=0;y<HEIGHT;y++){
+for(let x=0;x<WIDTH;x++){
+
+let c=grid[y][x]
+
+if(c)drawCircle(ctx,x,y,c)
+
+}
+}
+
+}
+
+class Game{
+
+constructor(canvas){
+
+this.ctx=canvas.getContext("2d")
+
+this.grid=newGrid()
+
+this.pair=createPair()
+
+this.x=2
+this.y=0
+this.rot=0
+
+}
+
+spawn(){
+
+this.pair=createPair()
+
+this.x=2
+this.y=0
+this.rot=0
+
+}
+
+place(){
+
+let ax=this.x
+let ay=this.y
+
+let bx=ax
+let by=ay
+
+if(this.rot==0)by--
+if(this.rot==1)bx++
+if(this.rot==2)by++
+if(this.rot==3)bx--
+
+this.grid[ay][ax]=this.pair.a
+this.grid[by][bx]=this.pair.b
+
+resolve(this.grid)
+
+this.spawn()
+
+}
+
+draw(){
+
+drawGrid(this.ctx,this.grid)
+
+drawCircle(this.ctx,this.x,this.y,this.pair.a)
+
+}
+
+}
+
+let player=new Game(document.getElementById("player"))
+let enemy=new Game(document.getElementById("enemy"))
+
+document.addEventListener("keydown",e=>{
+
+if(e.key=="ArrowLeft")player.x--
+if(e.key=="ArrowRight")player.x++
+if(e.key=="ArrowUp")player.rot=(player.rot+1)%4
+if(e.key=="ArrowDown")player.place()
+
+})
+
+function loop(){
+
+let move=aiThink(enemy.grid,enemy.pair)
+
+enemy.x=move.x
+enemy.rot=move.rot
+enemy.place()
+
+player.draw()
+enemy.draw()
+
+requestAnimationFrame(loop)
+
+}
+
+loop()
+
+</script>
+
+</body>
+</html>
+```
