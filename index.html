@@ -26,12 +26,21 @@ background:#222;
 border:3px solid #555;
 }
 
+button{
+font-size:20px;
+padding:10px 30px;
+margin-top:20px;
+cursor:pointer;
+}
+
 </style>
 </head>
 
 <body>
 
 <h1>ぷよぷよ AI対戦</h1>
+
+<button id="startButton">START</button>
 
 <p>
 ← → 移動　
@@ -61,6 +70,8 @@ const SIZE=32
 
 const COLORS=[1,2,3,4]
 
+let started=false
+
 function newGrid(){
 
 let g=[]
@@ -86,18 +97,11 @@ return g.map(r=>r.slice())
 }
 
 function rand(){
-return COLORS[
-Math.floor(Math.random()*COLORS.length)
-]
+return COLORS[Math.floor(Math.random()*COLORS.length)]
 }
 
 function createPair(){
-
-return{
-a:rand(),
-b:rand()
-}
-
+return{a:rand(),b:rand()}
 }
 
 function fall(grid){
@@ -209,11 +213,8 @@ function simulate(grid,col,rot,pair){
 
 let g=copyGrid(grid)
 
-let x=col
-let y=0
-
-let ax=x
-let ay=y
+let ax=col
+let ay=0
 
 let bx=ax
 let by=ay
@@ -234,23 +235,16 @@ if(g[ay][ax]||g[by][bx])return-1
 g[ay][ax]=pair.a
 g[by][bx]=pair.b
 
-let chain=resolve(g)
-
-return chain
+return resolve(g)
 
 }
 
 function aiThink(grid,pair){
 
 let best=-1
-
-let move={
-x:2,
-rot:0
-}
+let move={x:2,rot:0}
 
 for(let r=0;r<4;r++){
-
 for(let x=0;x<WIDTH;x++){
 
 let score=simulate(grid,x,r,pair)
@@ -258,16 +252,11 @@ let score=simulate(grid,x,r,pair)
 if(score>best){
 
 best=score
-
-move={
-x:x,
-rot:r
-}
+move={x:x,rot:r}
 
 }
 
 }
-
 }
 
 return move
@@ -276,13 +265,7 @@ return move
 
 function drawCircle(ctx,x,y,c){
 
-const map=[
-"",
-"red",
-"blue",
-"green",
-"yellow"
-]
+const map=["","red","blue","green","yellow"]
 
 ctx.fillStyle=map[c]
 
@@ -335,7 +318,6 @@ this.rot=0
 spawn(){
 
 this.pair=createPair()
-
 this.x=2
 this.y=0
 this.rot=0
@@ -367,7 +349,6 @@ this.spawn()
 draw(){
 
 drawGrid(this.ctx,this.grid)
-
 drawCircle(this.ctx,this.x,this.y,this.pair.a)
 
 }
@@ -379,6 +360,8 @@ let enemy=new Game(document.getElementById("enemy"))
 
 document.addEventListener("keydown",e=>{
 
+if(!started)return
+
 if(e.key=="ArrowLeft")player.x--
 if(e.key=="ArrowRight")player.x++
 if(e.key=="ArrowUp")player.rot=(player.rot+1)%4
@@ -386,13 +369,23 @@ if(e.key=="ArrowDown")player.place()
 
 })
 
+document.getElementById("startButton").onclick=()=>{
+
+started=true
+
+}
+
 function loop(){
+
+if(started){
 
 let move=aiThink(enemy.grid,enemy.pair)
 
 enemy.x=move.x
 enemy.rot=move.rot
 enemy.place()
+
+}
 
 player.draw()
 enemy.draw()
